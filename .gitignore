@@ -1,0 +1,36 @@
+# Python & Virtual Environment
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node & Frontend
+node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Dataset CSV (taruh manual secara lokal, jangan commit ke Git)
+backend/data/raw/*.csv
+backend/data/raw/*.CSV
+backend/data/processed/*.csv
+backend/data/processed/*.CSV
+backend/data/processed/*.parquet
+!backend/data/raw/.gitkeep
+!backend/data/processed/.gitkeep
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
