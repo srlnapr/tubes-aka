@@ -33,13 +33,22 @@ def binary_search_recursive(
         Tuple `(index, steps)`:
         - `index`: Indeks elemen yang cocok jika ditemukan, atau `-1` jika tidak ada.
         - `steps`: Total langkah/perbandingan yang dilakukan selama rekursi.
-
-    TODO (Anggota 1):
-    - Tangani nilai default `high = len(arr) - 1` saat pemanggilan awal (`high is None`).
-    - Base case: jika `low > high`, kembalikan `(-1, 0)`.
-    - Hitung `mid = (low + high) // 2`.
-    - Jika `arr[mid] == target`, kembalikan `(mid, 1)`.
-    - Jika `arr[mid] < target`, panggil rekursif pada `(arr, target, mid + 1, high)` dan tambahkan 1 ke `steps`.
-    - Jika `arr[mid] > target`, panggil rekursif pada `(arr, target, low, mid - 1)` dan tambahkan 1 ke `steps`.
     """
-    raise NotImplementedError("TODO: Implementasikan binary_search_recursive oleh Anggota 1")
+    if high is None:
+        high = len(arr) - 1
+
+    if low > high:
+        return -1, 0
+
+    mid = (low + high) // 2
+    mid_val = arr[mid]
+
+    if mid_val == target:
+        return mid, 1
+
+    if mid_val < target:
+        index, sub_steps = binary_search_recursive(arr, target, mid + 1, high)
+    else:
+        index, sub_steps = binary_search_recursive(arr, target, low, mid - 1)
+
+    return index, 1 + sub_steps
