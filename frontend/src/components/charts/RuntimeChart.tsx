@@ -21,9 +21,10 @@ import {
 export interface RuntimeChartProps {
   rows: Row[];
   isMock: boolean;
+  /** N terbesar (jumlah data asli) untuk ujung sumbu X. */
+  maxN: number;
 }
 
-const LOG_TICKS = [1, 10, 100, 1000, 10000, 90891];
 
 function CircleDot(props: { cx?: number; cy?: number; value?: number | null }) {
   const { cx, cy, value } = props;
@@ -102,7 +103,8 @@ function ChartTooltip({ active, payload }: CustomTooltipProps) {
   );
 }
 
-export function RuntimeChart({ rows, isMock }: RuntimeChartProps) {
+export function RuntimeChart({ rows, isMock, maxN }: RuntimeChartProps) {
+  const logTicks = [1, 10, 100, 1000, 10000].filter((t) => t < maxN).concat(maxN);
   const sortedRows = [...rows].sort((a, b) => a.n - b.n);
   const firstRow = sortedRows[0];
   const lastRow = sortedRows[sortedRows.length - 1];
@@ -121,7 +123,7 @@ export function RuntimeChart({ rows, isMock }: RuntimeChartProps) {
 
   return (
     <section className="flex h-full flex-col justify-between rounded-[24px] bg-[var(--card)] p-[22px] text-left">
-      <div>
+      <div className="flex flex-1 flex-col">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-[20px] font-extrabold tracking-[-0.01em] text-[var(--ink)]">
@@ -163,7 +165,7 @@ export function RuntimeChart({ rows, isMock }: RuntimeChartProps) {
           </div>
         ) : (
           <div
-            className="h-[290px] w-full"
+            className="h-[290px] w-full min-[900px]:h-auto min-[900px]:min-h-[290px] min-[900px]:flex-1"
             role="img"
             aria-label={ariaLabel}
           >
@@ -181,8 +183,8 @@ export function RuntimeChart({ rows, isMock }: RuntimeChartProps) {
                   dataKey="n"
                   type="number"
                   scale="log"
-                  domain={[1, 90891]}
-                  ticks={LOG_TICKS}
+                  domain={[1, maxN]}
+                  ticks={logTicks}
                   tickFormatter={(v: number) => formatInt(v)}
                   tick={{ fill: "#56607A", fontSize: 12, fontWeight: 600 }}
                   axisLine={{ stroke: "#DCE1EB" }}

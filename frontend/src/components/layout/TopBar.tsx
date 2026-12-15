@@ -3,8 +3,11 @@
 
 import { Plus } from "lucide-react";
 import { DatasetBadge } from "@/components/layout/DatasetBadge";
+import { useDatasetTotal } from "@/lib/datasetInfo";
+import { formatInt } from "@/lib/format";
 
 export function TopBar() {
+  const totalNews = useDatasetTotal();
   return (
     <header className="w-full pt-5 pb-4">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-4 md:px-6">
@@ -25,7 +28,7 @@ export function TopBar() {
           </div>
         </div>
 
-        <DatasetBadge />
+        <DatasetBadge label={`${formatInt(totalNews)} judul berita`} />
       </div>
     </header>
   );

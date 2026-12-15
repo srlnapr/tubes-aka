@@ -12,11 +12,19 @@ import type {
 } from "@/types";
 import { computeMaxSteps } from "@/lib/format";
 
-export const TOTAL_NEWS_COUNT = 90891;
+// Cadangan bila GET /api/info belum tersedia: jumlah baris setelah cleaning di app/data/loader.py.
+export const TOTAL_NEWS_COUNT = 91009;
 
-export const ALL_BENCHMARK_SIZES: number[] = [
-  1, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000, 90891,
+const BASE_BENCHMARK_SIZES: number[] = [
+  1, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000,
 ];
+
+/** Daftar N untuk "Ukur keduanya di semua N", diakhiri jumlah seluruh data. */
+export function buildBenchmarkSizes(total: number): number[] {
+  return [...BASE_BENCHMARK_SIZES.filter((n) => n < total), total];
+}
+
+export const ALL_BENCHMARK_SIZES: number[] = buildBenchmarkSizes(TOTAL_NEWS_COUNT);
 
 function buildMockRow(
   n: number,

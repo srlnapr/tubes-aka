@@ -5,7 +5,7 @@ export interface DatasetBadgeProps {
   label?: string;
 }
 
-export function DatasetBadge({ label = "90.891 judul berita" }: DatasetBadgeProps) {
+export function DatasetBadge({ label = "91.009 judul berita" }: DatasetBadgeProps) {
   return (
     <div className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--line)] bg-[var(--card)] px-4 text-[14px] font-bold text-[var(--ink)] tabular-nums">
       <span className="whitespace-nowrap">{label}</span>

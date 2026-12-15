@@ -31,4 +31,6 @@ export interface SearchResponse {
   results: NewsItem[];
   steps: number;
   time_ns: number;
+  /** Jumlah seluruh berita yang cocok (opsional, dari backend). */
+  total?: number;
 }

@@ -10,7 +10,9 @@ import { RuntimeChart } from "@/components/charts/RuntimeChart";
 import { QuerySentence } from "@/components/controls/QuerySentence";
 import { BenchmarkTable } from "@/components/tables/BenchmarkTable";
 import { fetchBenchmark, fetchSearch, USE_MOCK } from "@/lib/api";
-import { ALL_BENCHMARK_SIZES, TOTAL_NEWS_COUNT } from "@/lib/mock";
+import { buildBenchmarkSizes } from "@/lib/mock";
+import { useDatasetTotal } from "@/lib/datasetInfo";
+import { formatInt } from "@/lib/format";
 import type { Method, Row, Scenario, SearchBy, SearchResponse } from "@/types";
 
 const EMPTY_ROWS: Record<Scenario, Row[]> = {
@@ -46,6 +48,7 @@ function mergeRows(existing: Row[], incoming: Row[]): Row[] {
 }
 
 export function Home() {
+  const totalNews = useDatasetTotal();
   const [by, setBy] = useState<SearchBy>("title");
   const [query, setQuery] = useState<string>("Erick Thohir");
   const [date, setDate] = useState<string>("2020-02-26");
@@ -88,9 +91,9 @@ export function Home() {
       !nText.trim() ||
       !Number.isInteger(parsed) ||
       parsed < 1 ||
-      parsed > TOTAL_NEWS_COUNT
+      parsed > totalNews
     ) {
-      setError("N harus antara 1 dan 90.891.");
+      setError(`N harus antara 1 dan ${formatInt(totalNews)}.`);
       return null;
     }
     return parsed;
@@ -156,7 +159,7 @@ export function Home() {
     setMeasuringAll(true);
     try {
       const benchRes = await fetchBenchmark({
-        sizes: ALL_BENCHMARK_SIZES,
+        sizes: buildBenchmarkSizes(totalNews),
         method: "both",
         scenario,
         repeat: k,
@@ -211,7 +214,7 @@ export function Home() {
     lastSearchN ??
     (Number.isInteger(parsedNForSteps) &&
     parsedNForSteps >= 1 &&
-    parsedNForSteps <= TOTAL_NEWS_COUNT
+    parsedNForSteps <= totalNews
       ? parsedNForSteps
       : 1000);
 
@@ -226,6 +229,7 @@ export function Home() {
         query={query}
         date={date}
         nText={nText}
+        nMax={totalNews}
         kText={kText}
         method={method}
         scenario={scenario}
@@ -282,7 +286,7 @@ export function Home() {
       {/* Grafik (flex 7) dan Tabel (flex 5) bersebelahan di >= 900px */}
       <div className="grid grid-cols-1 gap-4 min-[900px]:grid-cols-12">
         <div className="min-[900px]:col-span-7">
-          <RuntimeChart rows={activeRows} isMock={USE_MOCK} />
+          <RuntimeChart rows={activeRows} isMock={USE_MOCK} maxN={totalNews} />
         </div>
         <div className="min-[900px]:col-span-5">
           <BenchmarkTable
@@ -295,7 +299,7 @@ export function Home() {
 
       {/* Catatan kecil sumber data di paling bawah */}
       <footer className="pt-2 text-left text-[13px] font-medium text-[var(--muted)]">
-        Sumber data: Indonesian News Title Dataset (Kaggle), 90.891 judul unik berita detik.com (1 Jan – 13 Jun 2020).
+        Sumber data: Indonesian News Title Dataset (Kaggle), {formatInt(totalNews)} judul berita detik.com setelah dibersihkan (1 Jan – 13 Jun 2020).
       </footer>
     </main>
   );

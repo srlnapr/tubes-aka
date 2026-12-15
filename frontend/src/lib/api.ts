@@ -41,6 +41,8 @@ export async function fetchSearch(
     q: query,
     method,
   });
+  // Parameter opsional: backend memakai arsip berukuran n bila didukung.
+  if (n !== undefined) qs.set("n", String(n));
 
   let res: Response;
   try {
@@ -62,7 +64,24 @@ export async function fetchSearch(
     results: Array.isArray(raw.results) ? raw.results : [],
     steps: Number(raw.steps),
     time_ns: Number(raw.time_ns),
+    total: typeof raw.total === "number" ? raw.total : undefined,
   };
+}
+
+/**
+ * Panggil GET /api/info untuk jumlah data asli di backend.
+ * Mengembalikan null bila endpoint belum tersedia atau server mati.
+ */
+export async function fetchDatasetTotal(): Promise<number | null> {
+  if (USE_MOCK) return null;
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/info`);
+    if (!res.ok) return null;
+    const raw = (await res.json()) as { total?: unknown };
+    return typeof raw.total === "number" && raw.total > 0 ? raw.total : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

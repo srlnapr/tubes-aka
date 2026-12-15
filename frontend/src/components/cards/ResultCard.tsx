@@ -11,7 +11,9 @@ export interface ResultCardProps {
 
 export function ResultCard({ lastSearch, measuredN }: ResultCardProps) {
   const firstItem = lastSearch?.results[0];
-  const extraCount = lastSearch ? Math.max(0, lastSearch.results.length - 1) : 0;
+  const extraCount = lastSearch
+    ? Math.max(0, (lastSearch.total ?? lastSearch.results.length) - 1)
+    : 0;
   const methodLabel =
     lastSearch?.method === "recursive"
       ? "binary search rekursif"
@@ -67,7 +69,7 @@ export function ResultCard({ lastSearch, measuredN }: ResultCardProps) {
               {formatInt(lastSearch.steps)} perbandingan dengan {methodLabel},{" "}
               {formatNsValue(lastSearch.time_ns)} ns per pencarian.
               {extraCount > 0
-                ? ` dan ${formatInt(extraCount)} berita lain yang cocok.`
+                ? ` Ada ${formatInt(extraCount)} berita lain yang cocok.`
                 : ""}
             </p>
           </div>

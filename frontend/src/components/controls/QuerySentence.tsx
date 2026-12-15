@@ -5,6 +5,8 @@ import type { FormEvent } from "react";
 import type { Method, Scenario, SearchBy } from "@/types";
 
 export interface QuerySentenceProps {
+  /** Batas maksimal N (jumlah data asli). */
+  nMax: number;
   by: SearchBy;
   query: string;
   date: string;
@@ -38,6 +40,7 @@ export function QuerySentence({
   query,
   date,
   nText,
+  nMax,
   kText,
   method,
   scenario,
@@ -98,7 +101,7 @@ export function QuerySentence({
           <input
             type="number"
             min={1}
-            max={90891}
+            max={nMax}
             value={nText}
             onChange={(e) => onNChange(e.target.value)}
             aria-label="Input size N"
