@@ -1,52 +1,131 @@
 // Owner: Anggota 3 (Frontend)
-// Client HTTP ke backend FastAPI. Base URL dibaca dari environment variable VITE_API_URL.
+// Client API ke backend FastAPI sesuai docs/api-contract.md dan FRONTEND.md bagian 6.
 
 import type {
-  BenchmarkParams,
+  BenchmarkMethod,
   BenchmarkResponse,
-  SearchMethod,
+  Method,
+  Row,
+  Scenario,
   SearchResponse,
 } from "@/types";
-import { MOCK_BENCHMARK_RESPONSE, MOCK_SEARCH_RESPONSE } from "@/lib/mock";
+import { getMockBenchmark, getMockSearch } from "@/lib/mock";
 
-const API_BASE_URL: string =
-  import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
+export const API_BASE_URL: string =
+  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+
+export const USE_MOCK: boolean = import.meta.env.VITE_USE_MOCK === "true";
+
+function serverUnreachableError(): Error {
+  return new Error(
+    `Server tidak merespons. Pastikan backend berjalan di ${API_BASE_URL}.`,
+  );
+}
 
 /**
- * Ambil hasil pencarian berita dari endpoint GET /api/search.
- *
- * TODO (Anggota 3):
- * - Ganti return mock di bawah dengan pemanggilan `fetch()` ke:
- *   `${API_BASE_URL}/api/search?q=${encodeURIComponent(query)}&method=${method}`
- * - Tangani status non-2xx dengan pesan error yang jelas untuk ditampilkan di UI.
+ * Panggil GET /api/search?q={target}&method={iterative|recursive}.
+ * - Tidak mengirim parameter di luar kontrak (tanpa by, tanpa page).
+ * - Menyimpan `steps` sebagai angka apa adanya dari backend.
  */
-export async function fetchSearchNews(
+export async function fetchSearch(
   query: string,
-  method: SearchMethod = "iterative",
+  method: Method,
+  n?: number,
 ): Promise<SearchResponse> {
-  void API_BASE_URL;
-  return {
-    ...MOCK_SEARCH_RESPONSE,
-    query: query || MOCK_SEARCH_RESPONSE.query,
+  if (USE_MOCK) {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return getMockSearch(query, method, n);
+  }
+
+  const qs = new URLSearchParams({
+    q: query,
     method,
+  });
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/api/search?${qs.toString()}`);
+  } catch {
+    throw serverUnreachableError();
+  }
+
+  if (!res.ok) {
+    throw new Error(
+      `Permintaan pencarian gagal (HTTP ${res.status}). Periksa parameter atau status backend di ${API_BASE_URL}.`,
+    );
+  }
+
+  const raw = (await res.json()) as SearchResponse;
+  return {
+    query: raw.query,
+    method: raw.method,
+    results: Array.isArray(raw.results) ? raw.results : [],
+    steps: Number(raw.steps),
+    time_ns: Number(raw.time_ns),
   };
 }
 
 /**
- * Ambil hasil benchmark running time dari endpoint GET /api/benchmark.
- *
- * TODO (Anggota 3):
- * - Ganti return mock di bawah dengan pemanggilan `fetch()` ke:
- *   `${API_BASE_URL}/api/benchmark?sizes=...&method=...&scenario=...&repeat=...`
- * - Tangani error jaringan / timeout dan kembalikan tipe `BenchmarkResponse`.
+ * Panggil GET /api/benchmark?sizes=...&method=...&scenario=...&repeat=...
+ * - Nilai null pada iterative_ns atau recursive_ns tetap dipertahankan sebagai null.
  */
-export async function fetchBenchmark(
-  params: BenchmarkParams,
-): Promise<BenchmarkResponse> {
-  void API_BASE_URL;
-  return {
-    ...MOCK_BENCHMARK_RESPONSE,
+export async function fetchBenchmark(params: {
+  sizes: number[];
+  method: BenchmarkMethod;
+  scenario: Scenario;
+  repeat: number;
+}): Promise<BenchmarkResponse> {
+  if (USE_MOCK) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return getMockBenchmark(
+      params.sizes,
+      params.method,
+      params.scenario,
+      params.repeat,
+    );
+  }
+
+  const qs = new URLSearchParams({
+    sizes: params.sizes.join(","),
+    method: params.method,
     scenario: params.scenario,
-    repeat: params.repeat,
+    repeat: String(params.repeat),
+  });
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/api/benchmark?${qs.toString()}`);
+  } catch {
+    throw serverUnreachableError();
+  }
+
+  if (!res.ok) {
+    throw new Error(
+      `Pengukuran benchmark gagal (HTTP ${res.status}). Periksa parameter atau status backend di ${API_BASE_URL}.`,
+    );
+  }
+
+  const raw = (await res.json()) as {
+    scenario: Scenario;
+    repeat: number;
+    rows: Array<{
+      n: number;
+      iterative_ns: number | null;
+      recursive_ns: number | null;
+    }>;
+  };
+
+  const rows: Row[] = Array.isArray(raw.rows)
+    ? raw.rows.map((r) => ({
+        n: Number(r.n),
+        iterative_ns: r.iterative_ns === null || r.iterative_ns === undefined ? null : Number(r.iterative_ns),
+        recursive_ns: r.recursive_ns === null || r.recursive_ns === undefined ? null : Number(r.recursive_ns),
+      }))
+    : [];
+
+  return {
+    scenario: raw.scenario,
+    repeat: Number(raw.repeat),
+    rows,
   };
 }

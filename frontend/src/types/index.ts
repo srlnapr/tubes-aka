@@ -1,9 +1,22 @@
 // Owner: Anggota 3 (Frontend)
-// Definisi tipe TypeScript sesuai kontrak pada docs/api-contract.md.
+// Definisi tipe TypeScript sesuai FRONTEND.md (versi final) dan docs/api-contract.md.
 
-export type SearchMethod = "iterative" | "recursive" | "both";
+export type Scenario = "best" | "average" | "worst";
+export type SearchBy = "title" | "date";
+export type Method = "iterative" | "recursive";
+export type BenchmarkMethod = Method | "both";
 
-export type BenchmarkScenario = "best" | "average" | "worst";
+export interface Row {
+  n: number;
+  iterative_ns: number | null;
+  recursive_ns: number | null;
+}
+
+export interface BenchmarkResponse {
+  scenario: Scenario;
+  repeat: number;
+  rows: Row[];
+}
 
 export interface NewsItem {
   title: string;
@@ -14,27 +27,8 @@ export interface NewsItem {
 
 export interface SearchResponse {
   query: string;
-  method: SearchMethod;
+  method: BenchmarkMethod;
   results: NewsItem[];
   steps: number;
   time_ns: number;
-}
-
-export interface BenchmarkRow {
-  n: number;
-  iterative_ns: number | null;
-  recursive_ns: number | null;
-}
-
-export interface BenchmarkResponse {
-  scenario: BenchmarkScenario;
-  repeat: number;
-  rows: BenchmarkRow[];
-}
-
-export interface BenchmarkParams {
-  sizes: number[];
-  method: SearchMethod;
-  scenario: BenchmarkScenario;
-  repeat: number;
 }

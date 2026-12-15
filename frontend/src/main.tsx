@@ -1,5 +1,5 @@
 // Owner: Anggota 3 (Frontend)
-// Entrypoint React aplikasi frontend.
+// Entrypoint React aplikasi Binary Search Lab.
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

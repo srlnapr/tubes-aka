@@ -1,16 +1,18 @@
 // Owner: Anggota 3 (Frontend)
-// Komponen root aplikasi yang merender halaman utama Home.
+// Root aplikasi: merender header dan satu halaman tunggal tanpa tab.
 
+import { TopBar } from "@/components/layout/TopBar";
+import { Toaster } from "@/components/ui/sonner";
 import { Home } from "@/pages/Home";
 
-/**
- * Komponen utama aplikasi.
- *
- * TODO (Anggota 3):
- * - Tambahkan provider global bila diperlukan (mis. tema dark/light atau toast notification).
- */
 export function App() {
-  return <Home />;
+  return (
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
+      <TopBar />
+      <Home />
+      <Toaster position="bottom-right" />
+    </div>
+  );
 }
 
 export default App;

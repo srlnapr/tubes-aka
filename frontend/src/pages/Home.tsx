@@ -1,62 +1,302 @@
 // Owner: Anggota 3 (Frontend)
-// Halaman utama dengan layout tab: Pencarian Berita | Benchmark.
+// Halaman tunggal Binary Search Lab sesuai FRONTEND.md (versi final).
 
 import { useState } from "react";
-import { BenchmarkTable } from "@/components/BenchmarkTable";
-import { ControlPanel } from "@/components/ControlPanel";
-import { Header } from "@/components/Header";
-import { NewsSearch } from "@/components/NewsSearch";
-import { RuntimeChart } from "@/components/RuntimeChart";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MOCK_BENCHMARK_RESPONSE, MOCK_SEARCH_RESPONSE } from "@/lib/mock";
-import type { BenchmarkParams } from "@/types";
+import { toast } from "sonner";
+import { ResultCard } from "@/components/cards/ResultCard";
+import { StepsCard } from "@/components/cards/StepsCard";
+import { TimeCard } from "@/components/cards/TimeCard";
+import { RuntimeChart } from "@/components/charts/RuntimeChart";
+import { QuerySentence } from "@/components/controls/QuerySentence";
+import { BenchmarkTable } from "@/components/tables/BenchmarkTable";
+import { fetchBenchmark, fetchSearch, USE_MOCK } from "@/lib/api";
+import { ALL_BENCHMARK_SIZES, TOTAL_NEWS_COUNT } from "@/lib/mock";
+import type { Method, Row, Scenario, SearchBy, SearchResponse } from "@/types";
+
+const EMPTY_ROWS: Record<Scenario, Row[]> = {
+  best: [],
+  average: [],
+  worst: [],
+};
 
 /**
- * Halaman utama aplikasi Tubes AKA.
- * Sementara menggunakan data dummy dari `src/lib/mock.ts`.
- *
- * TODO (Anggota 3):
- * - Hubungkan tab "Pencarian Berita" ke `fetchSearchNews` di `src/lib/api.ts`.
- * - Hubungkan tab "Benchmark" ke `fetchBenchmark` di `src/lib/api.ts`.
- * - Kelola state `loading` dan `error` untuk kedua tab.
+ * Gabungkan satu atau lebih baris benchmark baru ke tabel skenario aktif
+ * (satu baris per N, urut naik; nilai null tidak menimpa nilai yang sudah ada).
  */
+function mergeRows(existing: Row[], incoming: Row[]): Row[] {
+  const byN = new Map<number, Row>();
+  for (const row of existing) {
+    byN.set(row.n, { ...row });
+  }
+  for (const row of incoming) {
+    const prev = byN.get(row.n);
+    if (!prev) {
+      byN.set(row.n, { ...row });
+    } else {
+      byN.set(row.n, {
+        n: row.n,
+        iterative_ns:
+          row.iterative_ns !== null ? row.iterative_ns : prev.iterative_ns,
+        recursive_ns:
+          row.recursive_ns !== null ? row.recursive_ns : prev.recursive_ns,
+      });
+    }
+  }
+  return Array.from(byN.values()).sort((a, b) => a.n - b.n);
+}
+
 export function Home() {
-  const [benchmarkParams, setBenchmarkParams] = useState<BenchmarkParams>({
-    sizes: [10, 100, 1000, 10000, 50000],
-    method: "both",
-    scenario: "average",
-    repeat: 1000,
+  const [by, setBy] = useState<SearchBy>("title");
+  const [query, setQuery] = useState<string>("Erick Thohir");
+  const [date, setDate] = useState<string>("2020-02-26");
+  const [nText, setNText] = useState<string>("1000");
+  const [kText, setKText] = useState<string>("5");
+  const [method, setMethod] = useState<Method>("iterative");
+  const [scenario, setScenario] = useState<Scenario>("average");
+  const [rows, setRows] = useState<Record<Scenario, Row[]>>(EMPTY_ROWS);
+  const [lastSearch, setLastSearch] = useState<SearchResponse | null>(null);
+  const [lastSearchN, setLastSearchN] = useState<number | null>(null);
+  const [lastMeasuredN, setLastMeasuredN] = useState<Record<Scenario, number | null>>({
+    best: null,
+    average: null,
+    worst: null,
   });
+  const [loading, setLoading] = useState<boolean>(false);
+  const [measuringAll, setMeasuringAll] = useState<boolean>(false);
+  const [error, setError] = useState<string>("");
+
+  const activeRows = rows[scenario];
+  const activeMeasuredN = lastMeasuredN[scenario];
+  const latestRowForTimeCard =
+    (activeMeasuredN !== null
+      ? activeRows.find((r) => r.n === activeMeasuredN)
+      : undefined) ??
+    (activeRows.length > 0 ? activeRows[activeRows.length - 1] : null);
+
+  function parseRepeatK(): number | null {
+    const parsed = Number(kText.trim());
+    if (!kText.trim() || !Number.isInteger(parsed) || parsed < 1 || parsed > 1000) {
+      setError("K harus antara 1 dan 1.000.");
+      return null;
+    }
+    return parsed;
+  }
+
+  function parseInputN(): number | null {
+    const parsed = Number(nText.trim());
+    if (
+      !nText.trim() ||
+      !Number.isInteger(parsed) ||
+      parsed < 1 ||
+      parsed > TOTAL_NEWS_COUNT
+    ) {
+      setError("N harus antara 1 dan 90.891.");
+      return null;
+    }
+    return parsed;
+  }
+
+  async function handleRun() {
+    const target = by === "title" ? query.trim() : date.trim();
+    if (!target) {
+      setError(
+        by === "title" ? "Isi kata kunci dulu." : "Pilih tanggal publikasi dulu.",
+      );
+      return;
+    }
+
+    const n = parseInputN();
+    if (n === null) return;
+
+    const k = parseRepeatK();
+    if (k === null) return;
+
+    setError("");
+    setLoading(true);
+    try {
+      const [searchRes, benchRes] = await Promise.all([
+        fetchSearch(target, method, n),
+        fetchBenchmark({
+          sizes: [n],
+          method,
+          scenario,
+          repeat: k,
+        }),
+      ]);
+
+      setLastSearch(searchRes);
+      setLastSearchN(n);
+
+      if (benchRes.rows.length > 0) {
+        setRows((prev) => ({
+          ...prev,
+          [scenario]: mergeRows(prev[scenario], benchRes.rows),
+        }));
+        setLastMeasuredN((prev) => ({
+          ...prev,
+          [scenario]: benchRes.rows[0].n,
+        }));
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menjalankan pencarian.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleMeasureAll() {
+    const k = parseRepeatK();
+    if (k === null) return;
+
+    setError("");
+    setMeasuringAll(true);
+    try {
+      const benchRes = await fetchBenchmark({
+        sizes: ALL_BENCHMARK_SIZES,
+        method: "both",
+        scenario,
+        repeat: k,
+      });
+
+      setRows((prev) => ({
+        ...prev,
+        [scenario]: mergeRows(prev[scenario], benchRes.rows),
+      }));
+
+      const lastN =
+        benchRes.rows.length > 0
+          ? benchRes.rows[benchRes.rows.length - 1].n
+          : null;
+      if (lastN !== null) {
+        setLastMeasuredN((prev) => ({
+          ...prev,
+          [scenario]: lastN,
+        }));
+      }
+
+      toast.success(
+        `Pengukuran selesai, ${benchRes.rows.length} ukuran N.`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat mengukur seluruh ukuran N.",
+      );
+    } finally {
+      setMeasuringAll(false);
+    }
+  }
+
+  function handleClear() {
+    setRows((prev) => ({
+      ...prev,
+      [scenario]: [],
+    }));
+    setLastMeasuredN((prev) => ({
+      ...prev,
+      [scenario]: null,
+    }));
+    setLastSearch(null);
+    setLastSearchN(null);
+    setError("");
+  }
+
+  const parsedNForSteps = Number(nText.trim());
+  const effectiveStepsN =
+    lastSearchN ??
+    (Number.isInteger(parsedNForSteps) &&
+    parsedNForSteps >= 1 &&
+    parsedNForSteps <= TOTAL_NEWS_COUNT
+      ? parsedNForSteps
+      : 1000);
+
+  const stepsMethod: Method =
+    lastSearch?.method === "recursive" ? "recursive" : method;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <Header />
+    <main className="mx-auto max-w-[1240px] space-y-4 px-4 pb-8 md:px-6">
+      {/* Kotak input utama berbentuk kalimat */}
+      <QuerySentence
+        by={by}
+        query={query}
+        date={date}
+        nText={nText}
+        kText={kText}
+        method={method}
+        scenario={scenario}
+        loading={loading}
+        measuringAll={measuringAll}
+        error={error}
+        onByChange={(next) => {
+          setBy(next);
+          setError("");
+        }}
+        onQueryChange={(next) => {
+          setQuery(next);
+          if (error) setError("");
+        }}
+        onDateChange={(next) => {
+          setDate(next);
+          if (error) setError("");
+        }}
+        onNChange={(next) => {
+          setNText(next);
+          if (error) setError("");
+        }}
+        onKChange={(next) => {
+          setKText(next);
+          if (error) setError("");
+        }}
+        onMethodChange={setMethod}
+        onScenarioChange={(next) => {
+          setScenario(next);
+          setError("");
+        }}
+        onRun={() => void handleRun()}
+        onMeasureAll={() => void handleMeasureAll()}
+        onClear={handleClear}
+      />
 
-      <main className="mx-auto max-w-5xl px-4 py-6">
-        <Tabs defaultValue="search" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="search">Pencarian Berita</TabsTrigger>
-            <TabsTrigger value="benchmark">Benchmark</TabsTrigger>
-          </TabsList>
+      {/* Tiga kartu ringkasan: Hasil pencarian (2 kolom), Perbandingan (1), Waktu (1) */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 min-[900px]:grid-cols-4">
+        <div className="min-[900px]:col-span-2">
+          <ResultCard lastSearch={lastSearch} measuredN={lastSearchN} />
+        </div>
+        <div className="min-[900px]:col-span-1">
+          <StepsCard
+            steps={lastSearch ? lastSearch.steps : null}
+            n={effectiveStepsN}
+            method={stepsMethod}
+          />
+        </div>
+        <div className="min-[900px]:col-span-1">
+          <TimeCard row={latestRowForTimeCard} />
+        </div>
+      </div>
 
-          <TabsContent value="search">
-            <NewsSearch data={MOCK_SEARCH_RESPONSE} />
-          </TabsContent>
+      {/* Grafik (flex 7) dan Tabel (flex 5) bersebelahan di >= 900px */}
+      <div className="grid grid-cols-1 gap-4 min-[900px]:grid-cols-12">
+        <div className="min-[900px]:col-span-7">
+          <RuntimeChart rows={activeRows} isMock={USE_MOCK} />
+        </div>
+        <div className="min-[900px]:col-span-5">
+          <BenchmarkTable
+            rows={activeRows}
+            scenario={scenario}
+            isMock={USE_MOCK}
+          />
+        </div>
+      </div>
 
-          <TabsContent value="benchmark" className="space-y-4">
-            <ControlPanel
-              params={benchmarkParams}
-              onChangeParams={setBenchmarkParams}
-            />
-            <RuntimeChart rows={MOCK_BENCHMARK_RESPONSE.rows} />
-            <BenchmarkTable
-              rows={MOCK_BENCHMARK_RESPONSE.rows}
-              scenario={MOCK_BENCHMARK_RESPONSE.scenario}
-              repeat={MOCK_BENCHMARK_RESPONSE.repeat}
-            />
-          </TabsContent>
-        </Tabs>
-      </main>
-    </div>
+      {/* Catatan kecil sumber data di paling bawah */}
+      <footer className="pt-2 text-left text-[13px] font-medium text-[var(--muted)]">
+        Sumber data: Indonesian News Title Dataset (Kaggle), 90.891 judul unik berita detik.com (1 Jan – 13 Jun 2020).
+      </footer>
+    </main>
   );
 }

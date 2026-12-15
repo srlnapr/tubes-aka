@@ -1,43 +1,101 @@
 // Owner: Anggota 3 (Frontend)
-// Data JSON dummy sesuai docs/api-contract.md untuk pengembangan UI selama API backend belum siap.
+// Data contoh minimal ketika VITE_USE_MOCK=true.
+// Nilai null dipertahankan (tidak diubah menjadi 0) sesuai FRONTEND.md bagian 6.3.
 
-import type { BenchmarkResponse, SearchResponse } from "@/types";
+import type {
+  BenchmarkMethod,
+  BenchmarkResponse,
+  Method,
+  Row,
+  Scenario,
+  SearchResponse,
+} from "@/types";
+import { computeMaxSteps } from "@/lib/format";
 
-export const MOCK_SEARCH_RESPONSE: SearchResponse = {
-  query: "ekonomi",
-  method: "iterative",
-  results: [
-    {
-      title: "Ekonomi Digital Indonesia Tumbuh Pesat di Kuartal Pertama",
-      date: "2023-05-10",
-      url: "https://example.com/berita/ekonomi-digital-indonesia",
-      category: "ekonomi",
-    },
-    {
-      title: "Ekonomi Kreatif Dorong Ekspor UMKM Nasional",
-      date: "2023-05-12",
-      url: "https://example.com/berita/ekonomi-kreatif-umkm",
-      category: "ekonomi",
-    },
-    {
-      title: "Ekonomi Hijau Jadi Fokus Investasi Infrastruktur 2024",
-      date: "2023-05-15",
-      url: "https://example.com/berita/ekonomi-hijau-investasi",
-      category: "bisnis",
-    },
-  ],
-  steps: 14,
-  time_ns: 4200,
-};
+export const TOTAL_NEWS_COUNT = 90891;
 
-export const MOCK_BENCHMARK_RESPONSE: BenchmarkResponse = {
-  scenario: "average",
-  repeat: 1000,
-  rows: [
-    { n: 10, iterative_ns: 620.5, recursive_ns: 940.2 },
-    { n: 100, iterative_ns: 980.0, recursive_ns: 1510.4 },
-    { n: 1000, iterative_ns: 1420.8, recursive_ns: 2290.6 },
-    { n: 10000, iterative_ns: 1910.3, recursive_ns: 3050.1 },
-    { n: 50000, iterative_ns: 2340.7, recursive_ns: 3780.9 },
-  ],
-};
+export const ALL_BENCHMARK_SIZES: number[] = [
+  1, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000, 90891,
+];
+
+function buildMockRow(
+  n: number,
+  method: BenchmarkMethod,
+  scenario: Scenario,
+): Row {
+  const logFactor = Math.log2(Math.max(1, n));
+  let iterVal = Math.round(70 + logFactor * 36);
+  let recVal = Math.round(92 + logFactor * 52);
+
+  if (scenario === "best") {
+    iterVal = 58;
+    recVal = 74;
+  } else if (scenario === "worst") {
+    iterVal = Math.round(iterVal * 1.15);
+    recVal = Math.round(recVal * 1.18);
+  }
+
+  return {
+    n,
+    iterative_ns: method === "iterative" || method === "both" ? iterVal : null,
+    recursive_ns: method === "recursive" || method === "both" ? recVal : null,
+  };
+}
+
+export function getMockBenchmark(
+  sizes: number[],
+  method: BenchmarkMethod,
+  scenario: Scenario,
+  repeat: number,
+): BenchmarkResponse {
+  const uniqueSorted = Array.from(new Set(sizes)).sort((a, b) => a - b);
+  return {
+    scenario,
+    repeat,
+    rows: uniqueSorted.map((n) => buildMockRow(n, method, scenario)),
+  };
+}
+
+export function getMockSearch(
+  query: string,
+  method: Method,
+  n: number = TOTAL_NEWS_COUNT,
+): SearchResponse {
+  const trimmed = query.trim();
+  const isDate = /^\d{4}-\d{2}-\d{2}$/.test(trimmed);
+  const steps = Math.max(1, Math.min(computeMaxSteps(n), Math.ceil(computeMaxSteps(n) * 0.75)));
+  const timeNs = method === "iterative" ? 151 : 210;
+
+  if (trimmed.toLowerCase().includes("tidakada")) {
+    return {
+      query: trimmed,
+      method,
+      results: [],
+      steps: computeMaxSteps(n),
+      time_ns: timeNs,
+    };
+  }
+
+  return {
+    query: trimmed,
+    method,
+    results: [
+      {
+        title: isDate
+          ? `OJK Siapkan Stimulus Ekonomi Antisipasi Dampak Corona (${trimmed})`
+          : `Erick Thohir Mau Rombak Pejabat Bank BUMN Lagi?`,
+        date: isDate ? trimmed : "2020-02-11",
+        url: "https://finance.detik.com/berita-ekonomi-bisnis/d-4916055/erick-thohir-bumn-bukan-badan-usaha-milik-nenek-lu",
+        category: "finance",
+      },
+      {
+        title: "Erick Thohir Beberkan Rencana Bisnis 'The New Oil' Telkom",
+        date: isDate ? trimmed : "2020-02-26",
+        url: "https://finance.detik.com/berita-ekonomi-bisnis/d-4915737/erick-thohir-beberkan-rencana-bisnis-the-new-oil-telkom",
+        category: "finance",
+      },
+    ],
+    steps,
+    time_ns: timeNs,
+  };
+}
