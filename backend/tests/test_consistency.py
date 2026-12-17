@@ -4,31 +4,37 @@ Uji konsistensi: hasil (index dan steps) dari Binary Search ITERATIF
 wajib sama persis dengan Binary Search REKURSIF untuk semua input uji.
 """
 
-import pytest
-
 from app.algorithms.iterative import binary_search_iterative
 from app.algorithms.recursive import binary_search_recursive
 
 
-@pytest.mark.skip(reason="TODO: Aktifkan setelah iterative dan recursive diimplementasikan")
 def test_iterative_matches_recursive_all_elements() -> None:
-    """Pastikan hasil iteratif == hasil rekursif untuk setiap elemen pada array terurut.
+    """Pastikan hasil iteratif == hasil rekursif untuk setiap elemen pada array terurut."""
+    for size in (1, 2, 15, 100):
+        arr = [f"judul berita {i:04d}" for i in range(size)]
+        for target in arr:
+            iter_res = binary_search_iterative(arr, target)
+            rec_res = binary_search_recursive(arr, target)
+            assert iter_res == rec_res
+            assert iter_res[0] != -1
 
-    TODO (Anggota 1):
-    - Buat array terurut (mis. 100 judul berita atau tanggal sintetis).
-    - Untuk setiap elemen sebagai target, bandingkan output:
-      binary_search_iterative(arr, target) == binary_search_recursive(arr, target)
-    """
-    _ = (binary_search_iterative, binary_search_recursive)
-    raise NotImplementedError
 
-
-@pytest.mark.skip(reason="TODO: Aktifkan setelah iterative dan recursive diimplementasikan")
 def test_iterative_matches_recursive_missing_targets() -> None:
-    """Pastikan hasil iteratif == hasil rekursif untuk target yang tidak ada (lebih kecil, di antara, lebih besar).
+    """Pastikan hasil iteratif == hasil rekursif untuk target yang tidak ada (lebih kecil, di antara, lebih besar)."""
+    arr = [f"2023-01-{day:02d}" for day in range(2, 30, 2)]
+    missing_targets = [
+        "2022-12-31",  # lebih kecil dari elemen pertama
+        "2023-01-03",  # di antara elemen awal
+        "2023-01-15",  # di antara elemen tengah
+        "2023-01-27",  # di antara elemen akhir
+        "2023-02-01",  # lebih besar dari elemen terakhir
+    ]
 
-    TODO (Anggota 1):
-    - Uji beberapa target yang tidak terdapat di array.
-    - Pastikan keduanya mengembalikan index == -1 dan jumlah steps yang konsisten.
-    """
-    raise NotImplementedError
+    for target in missing_targets:
+        iter_res = binary_search_iterative(arr, target)
+        rec_res = binary_search_recursive(arr, target)
+        assert iter_res == rec_res
+        assert iter_res[0] == -1
+        assert iter_res[1] >= 1
+
+    assert binary_search_iterative([], "2023-01-01") == binary_search_recursive([], "2023-01-01") == (-1, 0)

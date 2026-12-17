@@ -19,13 +19,21 @@ def binary_search_iterative(arr: Sequence[Any], target: Any) -> tuple[int, int]:
         Tuple `(index, steps)`:
         - `index`: Indeks elemen yang cocok jika ditemukan, atau `-1` jika tidak ada.
         - `steps`: Jumlah iterasi/perbandingan yang dilakukan.
-
-    TODO (Anggota 1):
-    - Inisialisasi `low = 0`, `high = len(arr) - 1`, `steps = 0`.
-    - Selama `low <= high`:
-      - Increment `steps`.
-      - Hitung `mid = (low + high) // 2`.
-      - Bandingkan `arr[mid]` dengan `target` dan perbarui `low`/`high` atau kembalikan `(mid, steps)`.
-    - Jika tidak ditemukan, kembalikan `(-1, steps)`.
     """
-    raise NotImplementedError("TODO: Implementasikan binary_search_iterative oleh Anggota 1")
+    low = 0
+    high = len(arr) - 1
+    steps = 0
+
+    while low <= high:
+        steps += 1
+        mid = (low + high) // 2
+        mid_val = arr[mid]
+
+        if mid_val == target:
+            return mid, steps
+        if mid_val < target:
+            low = mid + 1
+        else:
+            high = mid - 1
+
+    return -1, steps
