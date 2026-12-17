@@ -12,7 +12,7 @@ Mencari judul berita atau berita berdasarkan tanggal pada dataset yang sudah diu
 ### Request
 
 ```http
-GET /api/search?q=<kata kunci atau tanggal>&method=iterative|recursive|both
+GET /api/search?q=<kata kunci atau tanggal>&method=iterative|recursive|both&n=<opsional>
 ```
 
 #### Query Parameters
@@ -21,6 +21,7 @@ GET /api/search?q=<kata kunci atau tanggal>&method=iterative|recursive|both
 | --- | --- | --- | --- | --- |
 | `q` | `string` | Ya | - | Kata kunci prefix judul berita atau tanggal publikasi (mis. `2023-05-10` atau `ekonomi`) |
 | `method` | `string` | Tidak | `iterative` | Metode pencarian: `iterative`, `recursive`, atau `both` |
+| `n` | `integer` | Tidak | seluruh data | Jumlah data terurut yang dipakai (diambil merata sepanjang dataset, minimal `1`, maksimal `total`) |
 
 #### Contoh Request
 
@@ -48,6 +49,7 @@ GET /api/search?q=ekonomi&method=iterative
       "category": "ekonomi"
     }
   ],
+  "total": 2,
   "steps": 14,
   "time_ns": 4200
 }
@@ -59,13 +61,14 @@ GET /api/search?q=ekonomi&method=iterative
 | --- | --- | --- |
 | `query` | `string` | Kata kunci atau tanggal yang dicari |
 | `method` | `"iterative" \| "recursive" \| "both"` | Metode Binary Search yang digunakan |
-| `results` | `NewsItem[]` | Daftar berita yang cocok (kosong `[]` jika tidak ditemukan) |
+| `results` | `NewsItem[]` | Maksimal 50 berita pertama yang cocok (kosong `[]` jika tidak ditemukan) |
 | `results[].title` | `string` | Judul berita |
 | `results[].date` | `string` | Tanggal publikasi berita (ISO `YYYY-MM-DD` atau sesuai format hasil cleaning) |
 | `results[].url` | `string` | URL sumber berita |
 | `results[].category` | `string` | Kategori berita |
-| `steps` | `number` | Jumlah langkah/perbandingan yang dilakukan algoritma |
-| `time_ns` | `number` | Waktu eksekusi pencarian dalam nanodetik (`time.perf_counter_ns()`) |
+| `total` | `number \| null` | *(Opsional)* Jumlah seluruh berita yang cocok dalam rentang `[start, end)` |
+| `steps` | `number` | Jumlah perbandingan pencarian posisi pertama (`lower_bound` atau `lower_bound_recursive`) |
+| `time_ns` | `number` | Rata-rata waktu eksekusi pencarian rentang (*lower bound + upper bound*) dalam nanodetik (`time.perf_counter_ns()`) |
 
 > **Catatan**: Jika `method=both`, backend menjalankan kedua metode untuk memverifikasi konsistensi hasil dan mengembalikan `results` yang identik; `steps` dan `time_ns` dapat merepresentasikan ringkasan atau rata-rata (atau disesuaikan bersama tim bila ingin menambah field detail per metode di masa depan).
 
@@ -135,9 +138,41 @@ GET /api/benchmark?sizes=10,100,1000&method=both&scenario=average&repeat=1000
 
 ---
 
-## 3. Error Response Format (Standar FastAPI)
+## 3. Metadata Dataset (`GET /api/info`)
+
+Mengembalikan jumlah total baris dataset yang telah dimuat dan rentang tanggal publikasi berita (`date_min` sampai `date_max`).
+
+### Request
+
+```http
+GET /api/info
+```
+
+### Response (`200 OK`)
+
+```json
+{
+  "total": 91009,
+  "date_min": "2020-01-01",
+  "date_max": "2020-06-13"
+}
+```
+
+#### Penjelasan Field Response
+
+| Field | Tipe | Keterangan |
+| --- | --- | --- |
+| `total` | `number` | Jumlah total berita valid setelah cleaning |
+| `date_min` | `string` | Tanggal publikasi paling awal (`YYYY-MM-DD`) |
+| `date_max` | `string` | Tanggal publikasi paling akhir (`YYYY-MM-DD`) |
+
+---
+
+## 4. Error Response Format (Standar FastAPI)
 
 ### `422 Unprocessable Entity` (Parameter tidak valid)
+
+Validasi tipe/enum parameter standar FastAPI:
 
 ```json
 {
@@ -148,5 +183,23 @@ GET /api/benchmark?sizes=10,100,1000&method=both&scenario=average&repeat=1000
       "type": "literal_error"
     }
   ]
+}
+```
+
+Validasi batas ukuran input `n` melebihi jumlah data yang tersedia (`total`) pada `/api/search` atau `/api/benchmark`:
+
+```json
+{
+  "detail": "Ukuran n maksimal 91009."
+}
+```
+
+### `503 Service Unavailable` (Dataset belum tersedia)
+
+Dikembalikan oleh `/api/info`, `/api/search`, dan `/api/benchmark` jika file CSV mentah belum diletakkan di `backend/data/raw/indonesian-news-title.csv`:
+
+```json
+{
+  "detail": "Dataset belum tersedia di backend/data/raw/indonesian-news-title.csv"
 }
 ```

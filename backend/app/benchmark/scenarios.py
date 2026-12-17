@@ -14,15 +14,19 @@ from app.schemas import BenchmarkScenario
 
 T = TypeVar("T")
 
+_WORST_SENTINEL = "\U0010ffff"
+
+
+def _validate_non_empty(sorted_arr: Sequence[object]) -> None:
+    """Pastikan sequence input tidak kosong sebelum memilih target."""
+    if not sorted_arr:
+        raise ValueError("Array input tidak boleh kosong.")
+
 
 def pick_best_target(sorted_arr: Sequence[T]) -> T:
-    """Ambil elemen tepat di tengah array untuk skenario best-case O(1).
-
-    TODO (Anggota 2):
-    - Validasi array tidak kosong.
-    - Kembalikan elemen pada indeks (len(sorted_arr) - 1) // 2.
-    """
-    raise NotImplementedError("TODO: Implementasikan pick_best_target oleh Anggota 2")
+    """Ambil elemen tepat di tengah array untuk skenario best-case O(1)."""
+    _validate_non_empty(sorted_arr)
+    return sorted_arr[(len(sorted_arr) - 1) // 2]
 
 
 def pick_average_targets(
@@ -30,23 +34,22 @@ def pick_average_targets(
     count: int,
     seed: int = 42,
 ) -> list[T]:
-    """Pilih sejumlah target secara acak dari array untuk skenario average-case O(log n).
+    """Pilih sejumlah target secara acak dari array untuk skenario average-case O(log n)."""
+    _validate_non_empty(sorted_arr)
+    if count < 0:
+        raise ValueError("Jumlah target tidak boleh negatif.")
+    if count == 0:
+        return []
 
-    TODO (Anggota 2):
-    - Gunakan random.Random(seed) agar eksperimen reproducible untuk laporan.
-    - Kembalikan list berisi `count` elemen yang diambil secara acak dari `sorted_arr`.
-    """
-    raise NotImplementedError("TODO: Implementasikan pick_average_targets oleh Anggota 2")
+    rng = random.Random(seed)
+    return rng.choices(sorted_arr, k=count)
 
 
 def pick_worst_target(sorted_arr: Sequence[str]) -> str:
-    """Hasilkan target yang dijamin tidak ada di array untuk skenario worst-case O(log n).
-
-    TODO (Anggota 2):
-    - Kembalikan nilai string sentinel yang pasti tidak ada di `sorted_arr`
-      (mis. string yang lebih besar dari elemen terakhir atau tidak pernah muncul di dataset).
-    """
-    raise NotImplementedError("TODO: Implementasikan pick_worst_target oleh Anggota 2")
+    """Hasilkan target string sentinel yang dijamin tidak ada di array untuk skenario worst-case."""
+    if sorted_arr and sorted_arr[-1] >= _WORST_SENTINEL:
+        return f"{sorted_arr[-1]}{_WORST_SENTINEL}"
+    return _WORST_SENTINEL
 
 
 def get_scenario_targets(
@@ -55,9 +58,18 @@ def get_scenario_targets(
     repeat: int,
     seed: int = 42,
 ) -> list[str]:
-    """Kembalikan daftar target sepanjang `repeat` sesuai skenario yang diminta.
+    """Kembalikan daftar target sepanjang `repeat` sesuai skenario yang diminta."""
+    _validate_non_empty(sorted_arr)
+    if repeat < 0:
+        raise ValueError("Jumlah pengulangan (repeat) tidak boleh negatif.")
+    if repeat == 0:
+        return []
 
-    TODO (Anggota 2):
-    - Dispatch ke pick_best_target / pick_average_targets / pick_worst_target sesuai `scenario`.
-    """
-    raise NotImplementedError("TODO: Implementasikan get_scenario_targets oleh Anggota 2")
+    if scenario == "best":
+        return [pick_best_target(sorted_arr)] * repeat
+    if scenario == "average":
+        return pick_average_targets(sorted_arr, repeat, seed=seed)
+    if scenario == "worst":
+        return [pick_worst_target(sorted_arr)] * repeat
+
+    raise ValueError(f"Skenario benchmark tidak valid: {scenario!r}")
