@@ -4,6 +4,7 @@ Konfigurasi path dataset dan parameter default untuk aplikasi backend.
 (Konfigurasi path dataset juga digunakan oleh Anggota 1 pada data/loader.py.)
 """
 
+import os
 from pathlib import Path
 
 # Direktori dasar backend/
@@ -12,7 +13,7 @@ BASE_DIR: Path = Path(__file__).resolve().parent.parent
 # Lokasi dataset CSV (taruh file CSV Kaggle secara manual di RAW_DATA_DIR)
 RAW_DATA_DIR: Path = BASE_DIR / "data" / "raw"
 PROCESSED_DATA_DIR: Path = BASE_DIR / "data" / "processed"
-RESULTS_DIR: Path = BASE_DIR / "results"
+RESULTS_DIR: Path = Path("/tmp/results") if os.environ.get("VERCEL") else BASE_DIR / "results"
 
 # Nama file default dataset mentah & terproses
 # Sumber: https://www.kaggle.com/datasets/ibamibrahim/indonesian-news-title

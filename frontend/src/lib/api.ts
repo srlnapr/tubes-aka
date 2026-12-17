@@ -12,13 +12,20 @@ import type {
 import { getMockBenchmark, getMockSearch } from "@/lib/mock";
 
 export const API_BASE_URL: string =
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+  import.meta.env.VITE_API_URL !== undefined
+    ? import.meta.env.VITE_API_URL
+    : import.meta.env.PROD
+      ? ""
+      : "http://127.0.0.1:8000";
 
 export const USE_MOCK: boolean = import.meta.env.VITE_USE_MOCK === "true";
 
 function serverUnreachableError(): Error {
+  const target =
+    API_BASE_URL ||
+    (typeof window !== "undefined" ? window.location.origin : "server");
   return new Error(
-    `Server tidak merespons. Pastikan backend berjalan di ${API_BASE_URL}.`,
+    `Server tidak merespons. Pastikan backend berjalan di ${target}.`,
   );
 }
 
