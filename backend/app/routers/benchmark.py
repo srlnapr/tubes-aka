@@ -1,13 +1,14 @@
 """Owner: Anggota 2 (Benchmark & API)
 
 Router untuk endpoint benchmark running time (GET /api/benchmark).
-Sementara mengembalikan data dummy sesuai docs/api-contract.md agar server bisa dijalankan.
 """
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.config import DEFAULT_BENCHMARK_REPEAT, DEFAULT_BENCHMARK_SIZES
-from app.schemas import BenchmarkResponse, BenchmarkRow, BenchmarkScenario, SearchMethod
+from app.benchmark.runner import export_benchmark_csv, run_benchmark
+from app.config import DEFAULT_BENCHMARK_REPEAT, DEFAULT_BENCHMARK_SIZES, RESULTS_DIR
+from app.routers.dependencies import DatasetState, get_loaded_dataset
+from app.schemas import BenchmarkResponse, BenchmarkScenario, SearchMethod
 
 router = APIRouter()
 
@@ -17,10 +18,16 @@ def _parse_sizes(sizes_str: str) -> list[int]:
     try:
         parsed = [int(item.strip()) for item in sizes_str.split(",") if item.strip()]
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail="Parameter 'sizes' harus berupa bilangan bulat dipisahkan koma.") from exc
+        raise HTTPException(
+            status_code=422,
+            detail="Parameter 'sizes' harus berupa bilangan bulat dipisahkan koma.",
+        ) from exc
 
     if not parsed or any(n <= 0 for n in parsed):
-        raise HTTPException(status_code=422, detail="Setiap ukuran n pada 'sizes' harus lebih besar dari 0.")
+        raise HTTPException(
+            status_code=422,
+            detail="Setiap ukuran n pada 'sizes' harus lebih besar dari 0.",
+        )
     return parsed
 
 
@@ -44,30 +51,29 @@ def run_benchmark_endpoint(
         le=100000,
         description="Jumlah pengulangan pengukuran per ukuran n",
     ),
+    dataset: DatasetState = Depends(get_loaded_dataset),
 ) -> BenchmarkResponse:
-    """Jalankan benchmark Binary Search Iteratif vs Rekursif pada variasi ukuran n.
-
-    TODO (Anggota 2):
-    - Ambil array kunci terurut dari dataset (app.data.loader) yang sudah dimuat di awal.
-    - Validasi agar setiap ukuran n tidak melebihi panjang dataset yang tersedia.
-    - Panggil app.benchmark.runner.run_benchmark(...) dengan skenario dari app.benchmark.scenarios.
-    - (Opsional) Simpan hasil benchmark ke CSV di backend/results/ untuk kebutuhan laporan.
-    - Kembalikan hasil pengukuran aktual menggantikan data dummy di bawah ini.
-    """
+    """Jalankan benchmark Binary Search Iteratif vs Rekursif pada variasi ukuran n."""
     parsed_sizes = _parse_sizes(sizes)
-
-    dummy_rows: list[BenchmarkRow] = []
-    for idx, n in enumerate(parsed_sizes, start=1):
-        dummy_rows.append(
-            BenchmarkRow(
-                n=n,
-                iterative_ns=round(500.0 + idx * 280.0, 2) if method in ("iterative", "both") else None,
-                recursive_ns=round(750.0 + idx * 430.0, 2) if method in ("recursive", "both") else None,
-            )
+    if any(n > dataset.total for n in parsed_sizes):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Ukuran n maksimal {dataset.total}.",
         )
+
+    rows = run_benchmark(
+        sorted_keys=dataset.title_keys,
+        sizes=parsed_sizes,
+        method=method,
+        scenario=scenario,
+        repeat=repeat,
+    )
+
+    csv_path = RESULTS_DIR / f"benchmark_{scenario}_{method}.csv"
+    export_benchmark_csv(rows, csv_path)
 
     return BenchmarkResponse(
         scenario=scenario,
         repeat=repeat,
-        rows=dummy_rows,
+        rows=rows,
     )

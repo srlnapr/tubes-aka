@@ -21,12 +21,21 @@ class NewsItem(BaseModel):
     category: str = Field(..., description="Kategori berita")
 
 
+class InfoResponse(BaseModel):
+    """Response untuk endpoint GET /api/info."""
+
+    total: int = Field(..., ge=0, description="Total baris berita yang dimuat")
+    date_min: str = Field(..., description="Tanggal berita paling awal (YYYY-MM-DD)")
+    date_max: str = Field(..., description="Tanggal berita paling akhir (YYYY-MM-DD)")
+
+
 class SearchResponse(BaseModel):
     """Response untuk endpoint GET /api/search."""
 
     query: str = Field(..., description="Kata kunci atau tanggal yang dicari")
     method: SearchMethod = Field(..., description="Metode pencarian yang digunakan")
     results: list[NewsItem] = Field(default_factory=list, description="Daftar berita hasil pencarian")
+    total: int | None = Field(default=None, ge=0, description="Jumlah total berita yang cocok")
     steps: int = Field(..., ge=0, description="Jumlah langkah perbandingan algoritma")
     time_ns: float = Field(..., ge=0, description="Waktu eksekusi pencarian dalam nanodetik")
 
