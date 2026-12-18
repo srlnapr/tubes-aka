@@ -20,13 +20,52 @@ export const API_BASE_URL: string =
 
 export const USE_MOCK: boolean = import.meta.env.VITE_USE_MOCK === "true";
 
-function serverUnreachableError(): Error {
-  const target =
+const COLD_START_RETRY_DELAY_MS = 1500;
+
+function getDisplayOrigin(): string {
+  return (
     API_BASE_URL ||
-    (typeof window !== "undefined" ? window.location.origin : "server");
-  return new Error(
-    `Server tidak merespons. Pastikan backend berjalan di ${target}.`,
+    (typeof window !== "undefined" ? window.location.origin : "server")
   );
+}
+
+function serverUnreachableError(): Error {
+  return new Error(
+    `Server tidak merespons. Pastikan backend berjalan di ${getDisplayOrigin()}.`,
+  );
+}
+
+async function fetchWithColdStartRetry(url: string): Promise<Response> {
+  let res = await fetch(url);
+  if (res.status === 503 || res.status === 504) {
+    await new Promise((resolve) => setTimeout(resolve, COLD_START_RETRY_DELAY_MS));
+    res = await fetch(url);
+  }
+  return res;
+}
+
+async function extractErrorDetail(res: Response): Promise<string | null> {
+  try {
+    const body = (await res.json()) as { detail?: unknown };
+    if (typeof body.detail === "string" && body.detail.trim()) {
+      return body.detail.trim();
+    }
+    if (Array.isArray(body.detail)) {
+      const messages = body.detail
+        .map((item) =>
+          item && typeof item === "object" && "msg" in item && typeof item.msg === "string"
+            ? item.msg
+            : null,
+        )
+        .filter((msg): msg is string => msg !== null);
+      if (messages.length > 0) {
+        return messages.join("; ");
+      }
+    }
+  } catch {
+    // Abaikan bila body bukan JSON
+  }
+  return null;
 }
 
 /**
@@ -53,14 +92,18 @@ export async function fetchSearch(
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE_URL}/api/search?${qs.toString()}`);
+    res = await fetchWithColdStartRetry(`${API_BASE_URL}/api/search?${qs.toString()}`);
   } catch {
     throw serverUnreachableError();
   }
 
   if (!res.ok) {
+    const detail = await extractErrorDetail(res);
+    if (detail) {
+      throw new Error(`Permintaan pencarian gagal: ${detail}`);
+    }
     throw new Error(
-      `Permintaan pencarian gagal (HTTP ${res.status}). Periksa parameter atau status backend di ${API_BASE_URL}.`,
+      `Permintaan pencarian gagal (HTTP ${res.status}). Periksa parameter atau status backend di ${getDisplayOrigin()}.`,
     );
   }
 
@@ -82,7 +125,7 @@ export async function fetchSearch(
 export async function fetchDatasetTotal(): Promise<number | null> {
   if (USE_MOCK) return null;
   try {
-    const res = await fetch(`${API_BASE_URL}/api/info`);
+    const res = await fetchWithColdStartRetry(`${API_BASE_URL}/api/info`);
     if (!res.ok) return null;
     const raw = (await res.json()) as { total?: unknown };
     return typeof raw.total === "number" && raw.total > 0 ? raw.total : null;
@@ -120,14 +163,18 @@ export async function fetchBenchmark(params: {
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE_URL}/api/benchmark?${qs.toString()}`);
+    res = await fetchWithColdStartRetry(`${API_BASE_URL}/api/benchmark?${qs.toString()}`);
   } catch {
     throw serverUnreachableError();
   }
 
   if (!res.ok) {
+    const detail = await extractErrorDetail(res);
+    if (detail) {
+      throw new Error(`Pengukuran benchmark gagal: ${detail}`);
+    }
     throw new Error(
-      `Pengukuran benchmark gagal (HTTP ${res.status}). Periksa parameter atau status backend di ${API_BASE_URL}.`,
+      `Pengukuran benchmark gagal (HTTP ${res.status}). Periksa parameter atau status backend di ${getDisplayOrigin()}.`,
     );
   }
 
@@ -144,8 +191,14 @@ export async function fetchBenchmark(params: {
   const rows: Row[] = Array.isArray(raw.rows)
     ? raw.rows.map((r) => ({
         n: Number(r.n),
-        iterative_ns: r.iterative_ns === null || r.iterative_ns === undefined ? null : Number(r.iterative_ns),
-        recursive_ns: r.recursive_ns === null || r.recursive_ns === undefined ? null : Number(r.recursive_ns),
+        iterative_ns:
+          r.iterative_ns === null || r.iterative_ns === undefined
+            ? null
+            : Number(r.iterative_ns),
+        recursive_ns:
+          r.recursive_ns === null || r.recursive_ns === undefined
+            ? null
+            : Number(r.recursive_ns),
       }))
     : [];
 

@@ -66,6 +66,10 @@ export function Home() {
   });
   const [loading, setLoading] = useState<boolean>(false);
   const [measuringAll, setMeasuringAll] = useState<boolean>(false);
+  const [measureProgress, setMeasureProgress] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
   const [error, setError] = useState<string>("");
 
   const activeRows = rows[scenario];
@@ -117,18 +121,17 @@ export function Home() {
     setError("");
     setLoading(true);
     try {
-      const [searchRes, benchRes] = await Promise.all([
-        fetchSearch(target, method, n),
-        fetchBenchmark({
-          sizes: [n],
-          method,
-          scenario,
-          repeat: k,
-        }),
-      ]);
-
+      // Jalankan pencarian terlebih dahulu, baru benchmark secara berurutan
+      const searchRes = await fetchSearch(target, method, n);
       setLastSearch(searchRes);
       setLastSearchN(n);
+
+      const benchRes = await fetchBenchmark({
+        sizes: [n],
+        method,
+        scenario,
+        repeat: k * 1000,
+      });
 
       if (benchRes.rows.length > 0) {
         setRows((prev) => ({
@@ -155,43 +158,50 @@ export function Home() {
     const k = parseRepeatK();
     if (k === null) return;
 
+    const sizes = buildBenchmarkSizes(totalNews);
+    const repeat = k * 1000;
+    const failedSizes: number[] = [];
+
     setError("");
     setMeasuringAll(true);
+    setMeasureProgress({ current: 1, total: sizes.length });
+
     try {
-      const benchRes = await fetchBenchmark({
-        sizes: buildBenchmarkSizes(totalNews),
-        method: "both",
-        scenario,
-        repeat: k,
-      });
-
-      setRows((prev) => ({
-        ...prev,
-        [scenario]: mergeRows(prev[scenario], benchRes.rows),
-      }));
-
-      const lastN =
-        benchRes.rows.length > 0
-          ? benchRes.rows[benchRes.rows.length - 1].n
-          : null;
-      if (lastN !== null) {
-        setLastMeasuredN((prev) => ({
-          ...prev,
-          [scenario]: lastN,
-        }));
+      for (let i = 0; i < sizes.length; i += 1) {
+        const size = sizes[i];
+        setMeasureProgress({ current: i + 1, total: sizes.length });
+        try {
+          const benchRes = await fetchBenchmark({
+            sizes: [size],
+            method: "both",
+            scenario,
+            repeat,
+          });
+          if (benchRes.rows.length > 0) {
+            setRows((prev) => ({
+              ...prev,
+              [scenario]: mergeRows(prev[scenario], benchRes.rows),
+            }));
+            setLastMeasuredN((prev) => ({
+              ...prev,
+              [scenario]: benchRes.rows[0].n,
+            }));
+          }
+        } catch {
+          failedSizes.push(size);
+        }
       }
 
-      toast.success(
-        `Pengukuran selesai, ${benchRes.rows.length} ukuran N.`,
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Terjadi kesalahan saat mengukur seluruh ukuran N.",
-      );
+      if (failedSizes.length > 0) {
+        setError(
+          `Pengukuran gagal untuk N = ${failedSizes.map(formatInt).join(", ")}.`,
+        );
+      } else {
+        toast.success(`Pengukuran selesai, ${sizes.length} ukuran N.`);
+      }
     } finally {
       setMeasuringAll(false);
+      setMeasureProgress(null);
     }
   }
 
@@ -235,6 +245,7 @@ export function Home() {
         scenario={scenario}
         loading={loading}
         measuringAll={measuringAll}
+        measureProgress={measureProgress}
         error={error}
         onByChange={(next) => {
           setBy(next);

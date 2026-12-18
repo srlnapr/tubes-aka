@@ -6,17 +6,22 @@ serta modul benchmark (scenarios & runner) menggunakan TestClient.
 
 from collections.abc import Iterator
 import csv
+import gzip
 import math
 from pathlib import Path
+import shutil
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
+from app import config as app_config
 from app.algorithms import binary_search_iterative, binary_search_recursive
 from app.benchmark.scenarios import get_scenario_targets, pick_best_target, pick_worst_target
 from app.data import loader
 from app.main import app
 from app.routers import benchmark as benchmark_router
+from app.routers.dependencies import get_loaded_dataset
 
 
 def _write_sample_csv(csv_path: Path) -> None:
@@ -56,6 +61,7 @@ def api_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Test
     results_dir = tmp_path / "results"
     monkeypatch.setattr(loader, "RAW_DATA_DIR", raw_dir)
     monkeypatch.setattr(benchmark_router, "RESULTS_DIR", results_dir)
+    app.state.dataset_loaded = False
 
     with TestClient(app) as client:
         yield client
@@ -69,6 +75,7 @@ def test_missing_dataset_returns_503(
     empty_raw_dir = tmp_path / "empty_raw"
     empty_raw_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(loader, "RAW_DATA_DIR", empty_raw_dir)
+    app.state.dataset_loaded = False
 
     with TestClient(app) as client:
         health = client.get("/")
@@ -217,3 +224,56 @@ def test_scenario_targets_properties() -> None:
     worst_target = pick_worst_target(arr)
     assert binary_search_iterative(arr, worst_target)[0] == -1
     assert binary_search_recursive(arr, worst_target)[0] == -1
+
+
+def test_resolve_raw_csv_path_finds_gz_fallback(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """resolve_raw_csv_path() menemukan .csv.gz bila .csv tidak ada dan None bila kosong."""
+    raw_dir = tmp_path / "raw_only_gz"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(app_config, "RAW_DATA_DIR", raw_dir)
+
+    assert app_config.resolve_raw_csv_path() is None
+
+    csv_tmp = tmp_path / "sample.csv"
+    _write_sample_csv(csv_tmp)
+    gz_path = raw_dir / app_config.DEFAULT_RAW_CSV_GZ_NAME
+    with csv_tmp.open("rb") as src, gzip.open(gz_path, "wb", compresslevel=9) as dst:
+        shutil.copyfileobj(src, dst)
+
+    assert app_config.resolve_raw_csv_path() == gz_path
+
+    # Jika .csv juga ada, .csv diprioritaskan
+    csv_path = raw_dir / app_config.DEFAULT_RAW_CSV_NAME
+    shutil.copyfile(csv_tmp, csv_path)
+    assert app_config.resolve_raw_csv_path() == csv_path
+
+
+def test_get_loaded_dataset_lazy_loads_when_state_false(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """get_loaded_dataset memuat dataset otomatis dari .csv.gz saat app.state.dataset_loaded == False."""
+    raw_dir = tmp_path / "lazy_raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    csv_tmp = tmp_path / "sample.csv"
+    _write_sample_csv(csv_tmp)
+    gz_path = raw_dir / app_config.DEFAULT_RAW_CSV_GZ_NAME
+    with csv_tmp.open("rb") as src, gzip.open(gz_path, "wb", compresslevel=9) as dst:
+        shutil.copyfileobj(src, dst)
+
+    monkeypatch.setattr(loader, "RAW_DATA_DIR", raw_dir)
+
+    fresh_app = FastAPI()
+    fresh_app.state.dataset_loaded = False
+
+    class _DummyRequest:
+        app = fresh_app
+
+    dataset = get_loaded_dataset(_DummyRequest())  # type: ignore[arg-type]
+    assert dataset.total == 65
+    assert dataset.date_min == "2020-01-01"
+    assert dataset.date_max == "2020-06-13"
+    assert fresh_app.state.dataset_loaded is True

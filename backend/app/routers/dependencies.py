@@ -8,6 +8,8 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 
+from app.data_state import ensure_dataset_loaded
+
 DATASET_UNAVAILABLE_MESSAGE = (
     "Dataset belum tersedia di backend/data/raw/indonesian-news-title.csv"
 )
@@ -27,7 +29,9 @@ class DatasetState:
 
 
 def get_loaded_dataset(request: Request) -> DatasetState:
-    """Ambil dataset dari `app.state`, atau lempar HTTP 503 jika belum tersedia."""
+    """Ambil dataset dari `app.state`, memuatnya otomatis bila belum dimuat."""
+    ensure_dataset_loaded(request.app)
+
     state: Any = request.app.state
     if not getattr(state, "dataset_loaded", False) or getattr(state, "total", 0) <= 0:
         raise HTTPException(status_code=503, detail=DATASET_UNAVAILABLE_MESSAGE)

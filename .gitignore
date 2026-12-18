@@ -28,6 +28,7 @@ backend/data/processed/*.csv
 backend/data/processed/*.CSV
 backend/data/processed/*.parquet
 !backend/data/raw/.gitkeep
+!backend/data/raw/indonesian-news-title.csv.gz
 !backend/data/processed/.gitkeep
 
 # OS & Editor

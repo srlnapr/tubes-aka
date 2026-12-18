@@ -16,6 +16,7 @@ export interface QuerySentenceProps {
   scenario: Scenario;
   loading: boolean;
   measuringAll: boolean;
+  measureProgress?: { current: number; total: number } | null;
   error: string;
   onByChange: (next: SearchBy) => void;
   onQueryChange: (next: string) => void;
@@ -46,6 +47,7 @@ export function QuerySentence({
   scenario,
   loading,
   measuringAll,
+  measureProgress,
   error,
   onByChange,
   onQueryChange,
@@ -230,13 +232,13 @@ export function QuerySentence({
               </div>
             </div>
 
-            {/* Diulang K */}
+            {/* Diulang K x 1.000 */}
             <div className="flex items-center gap-2.5">
               <label
                 htmlFor="repeat-k-input"
                 className="text-[14px] font-bold text-[var(--muted)]"
               >
-                Diulang K
+                Diulang K × 1.000
               </label>
               <input
                 id="repeat-k-input"
@@ -257,7 +259,11 @@ export function QuerySentence({
               onClick={onMeasureAll}
               className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[14px] border-[1.5px] border-[var(--ink)] bg-[var(--card)] px-4 text-[14px] font-bold text-[var(--ink)] transition-colors hover:bg-[var(--bg)] disabled:cursor-not-allowed disabled:opacity-55"
             >
-              {measuringAll ? "Mengukur…" : "Ukur keduanya di semua N"}
+              {measuringAll
+                ? measureProgress
+                  ? `Mengukur ${measureProgress.current} dari ${measureProgress.total}…`
+                  : "Mengukur…"
+                : "Ukur keduanya di semua N"}
             </button>
 
             <button

@@ -11,43 +11,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import CORS_ORIGINS
-from app.data.loader import clean_news_dataframe, load_raw_csv, sort_news_records
+from app.data_state import ensure_dataset_loaded
 from app.routers import benchmark, info, search
-
-
-def _reset_dataset_state(fastapi_app: FastAPI) -> None:
-    """Inisialisasi state dataset kosong sebelum atau saat CSV belum tersedia."""
-    fastapi_app.state.dataset_loaded = False
-    fastapi_app.state.title_keys = []
-    fastapi_app.state.title_records = []
-    fastapi_app.state.date_keys = []
-    fastapi_app.state.date_records = []
-    fastapi_app.state.total = 0
-    fastapi_app.state.date_min = ""
-    fastapi_app.state.date_max = ""
 
 
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     """Muat, bersihkan, dan urutkan dataset sekali saat startup server."""
-    _reset_dataset_state(fastapi_app)
-    try:
-        raw_df = load_raw_csv()
-        cleaned_df = clean_news_dataframe(raw_df)
-        title_keys, title_records = sort_news_records(cleaned_df, "title")
-        date_keys, date_records = sort_news_records(cleaned_df, "date")
-
-        fastapi_app.state.title_keys = title_keys
-        fastapi_app.state.title_records = title_records
-        fastapi_app.state.date_keys = date_keys
-        fastapi_app.state.date_records = date_records
-        fastapi_app.state.total = len(title_keys)
-        fastapi_app.state.date_min = date_keys[0] if date_keys else ""
-        fastapi_app.state.date_max = date_keys[-1] if date_keys else ""
-        fastapi_app.state.dataset_loaded = fastapi_app.state.total > 0
-    except FileNotFoundError:
-        _reset_dataset_state(fastapi_app)
-
+    ensure_dataset_loaded(fastapi_app)
     yield
 
 

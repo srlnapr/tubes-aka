@@ -6,6 +6,7 @@ backend/**/__pycache__
 backend/.pytest_cache
 backend/tests
 backend/results/*.csv
+backend/data/raw/*.csv
 backend/data/processed/*.csv
 frontend/node_modules
 frontend/dist

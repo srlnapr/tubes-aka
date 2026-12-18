@@ -17,8 +17,8 @@ RESULTS_DIR: Path = Path("/tmp/results") if os.environ.get("VERCEL") else BASE_D
 
 # Nama file default dataset mentah & terproses
 # Sumber: https://www.kaggle.com/datasets/ibamibrahim/indonesian-news-title
-# TODO: Sesuaikan nama file CSV jika berbeda setelah dataset ditaruh di backend/data/raw/
 DEFAULT_RAW_CSV_NAME: str = "indonesian-news-title.csv"
+DEFAULT_RAW_CSV_GZ_NAME: str = "indonesian-news-title.csv.gz"
 DEFAULT_PROCESSED_CSV_NAME: str = "news_cleaned_sorted.csv"
 
 # Parameter default benchmark
@@ -30,3 +30,15 @@ CORS_ORIGINS: list[str] = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
+
+
+def resolve_raw_csv_path(raw_dir: Path | None = None) -> Path | None:
+    """Cari file dataset mentah (.csv lebih diprioritaskan, lalu .csv.gz)."""
+    base_dir = Path(raw_dir) if raw_dir is not None else RAW_DATA_DIR
+    csv_path = base_dir / DEFAULT_RAW_CSV_NAME
+    if csv_path.is_file():
+        return csv_path
+    gz_path = base_dir / DEFAULT_RAW_CSV_GZ_NAME
+    if gz_path.is_file():
+        return gz_path
+    return None
