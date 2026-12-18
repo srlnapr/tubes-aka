@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "cd frontend && npm install && npm run build",
+  "buildCommand": "python3 scripts/fetch_dataset.py && cd frontend && npm install && npm run build",
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/[...path].py": {
